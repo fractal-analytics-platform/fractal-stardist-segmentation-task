@@ -53,6 +53,7 @@ dependencies = [
     "tensorflow",
 ]
 
+
 # Optional dependencies (e.g. for `pip install -e ".[dev]"`, see
 # https://peps.python.org/pep-0621/#dependencies-optional-dependencies)
 [project.optional-dependencies]
@@ -112,6 +113,7 @@ platforms = ["osx-arm64", "linux-64"]
 
 [tool.pixi.dependencies]
 tensorflow = ">=2.13"
+hdf5 = "==2.2.0"
 
 [tool.pixi.pypi-dependencies]
 fractal-stardist-segmentation-task = { path = ".", editable = true }
