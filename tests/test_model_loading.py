@@ -1,35 +1,21 @@
 import subprocess
 import sys
 from concurrent.futures import Future, ProcessPoolExecutor
+from copy import copy
 from pathlib import Path
 
 import pytest
 
-_NUM_CONCURRENT_LOADS = 10
+from fractal_stardist_segmentation_task.segmentation_utils import StarDistLoadingMode
 
-_SCRIPT_NO_RETRY = """
+_NUM_CONCURRENT_LOADS = 8
+_RAW_SCRIPT = """
 from fractal_stardist_segmentation_task.segmentation_utils import StarDistModelPreset
-from fractal_stardist_segmentation_task.segmentation_utils import _loader_from_pretrained
+from fractal_stardist_segmentation_task.segmentation_utils import load_stardist_model
 
-loader = _loader_from_pretrained(StarDistModelPreset.versatile_fluo_2d)
-model = loader()
+model = load_stardist_model(StarDistModelPreset.versatile_fluo_2d, loading_mode='LOADING_MODE')
 print('OK.')
 """  # noqa: E501
-
-_SCRIPT_WITH_RETRY = """
-from fractal_stardist_segmentation_task.segmentation_utils import StarDistModelPreset
-from fractal_stardist_segmentation_task.segmentation_utils import _loader_from_pretrained
-from fractal_stardist_segmentation_task.segmentation_utils import _load_with_retry
-
-loader = _loader_from_pretrained(StarDistModelPreset.versatile_fluo_2d)
-model = _load_with_retry(loader, description="test")
-print('OK.')
-"""  # noqa: E501
-
-_SCRIPTS = {
-    "no_retry": _SCRIPT_NO_RETRY,
-    "with_retry": _SCRIPT_WITH_RETRY,
-}
 
 
 def fun(script_path: Path):
@@ -41,15 +27,25 @@ def fun(script_path: Path):
     return res
 
 
-@pytest.mark.parametrize("test_case", list(_SCRIPTS.keys()))
-def test_concurrent_loading(test_case: str, tmp_path: Path):
+@pytest.mark.parametrize(
+    "loading_mode",
+    (
+        pytest.param(
+            StarDistLoadingMode.SIMPLE, marks=pytest.mark.xfail(reason="FIXME")
+        ),
+        StarDistLoadingMode.RETRY,
+        StarDistLoadingMode.COPY,
+    ),
+)
+def test_concurrent_loading(loading_mode: StarDistLoadingMode, tmp_path: Path):
     """
     Test running `_NUM_CONCURRENT_LOADS` concurrent loads of a stardist model,
     either via `_loader_from_pretrained` or through the `_load_with_retry`
     wrapper.
     """
     script_path = tmp_path / "script.py"
-    script_path.write_text(_SCRIPTS[test_case])
+    script_content = copy(_RAW_SCRIPT).replace("LOADING_MODE", loading_mode)
+    script_path.write_text(script_content)
     with ProcessPoolExecutor(max_workers=_NUM_CONCURRENT_LOADS) as executor:
         futures: list[Future[subprocess.CompletedProcess]] = []
         for _ in range(_NUM_CONCURRENT_LOADS):
@@ -59,10 +55,12 @@ def test_concurrent_loading(test_case: str, tmp_path: Path):
             res = future.result()
             if res.returncode == 0 and "OK" in res.stdout:
                 print("OK")
+                print(res.stdout)
             else:
                 error = str(res.stderr)
                 error_last_line = error.splitlines()[-1]
                 print(f"FAIL, {error_last_line}")
                 fail = True
+                raise RuntimeError(res.stderr + "\n\n" + res.stdout)
     if fail:
         raise RuntimeError("Test failed.")

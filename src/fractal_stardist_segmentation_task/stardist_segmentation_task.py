@@ -12,6 +12,7 @@ from ngio import ChannelSelectionModel, open_ome_zarr_container
 from pydantic import Field, validate_call
 
 from fractal_stardist_segmentation_task.segmentation_utils import (
+    StarDistLoadingMode,
     StarDistModelPreset,
     load_stardist_model,
     segment_image,
@@ -25,6 +26,7 @@ from fractal_stardist_segmentation_task.utils import (
 logger = logging.getLogger("stardist_segmentation_task")
 
 
+
 @validate_call
 def stardist_segmentation_task(
     *,
@@ -36,6 +38,7 @@ def stardist_segmentation_task(
     level_path: str | None = None,
     # StarDist model parameters
     stardist_model: StarDistModelPreset = StarDistModelPreset.versatile_fluo_2d,
+    loading_mode: StarDistLoadingMode = StarDistLoadingMode.RETRY,
     custom_model_path: str | None = None,
     prob_thresh: float | None = None,
     nms_thresh: float | None = None,
@@ -72,6 +75,7 @@ def stardist_segmentation_task(
             Ignored when custom_model_path is provided.
             2D models: "2D_versatile_fluo" (default), "2D_versatile_he",
             "2D_paper_dsb2018". 3D models: "3D_demo".
+        loading_mode (StarDistLoadingMode): FIXME
         custom_model_path (str | None): Path to a custom StarDist model
             directory. The directory must contain a config.json file. When
             provided, this takes precedence over stardist_model. The model
@@ -109,6 +113,7 @@ def stardist_segmentation_task(
     model = load_stardist_model(
         stardist_model=stardist_model,
         custom_model_path=custom_model_path,
+        loading_mode=loading_mode,
     )
 
     # Set up the segmentation iterator
