@@ -112,6 +112,7 @@ platforms = ["osx-arm64", "linux-64"]
 
 [tool.pixi.dependencies]
 tensorflow = ">=2.13"
+hdf5 = "==2.3.1"
 
 [tool.pixi.pypi-dependencies]
 fractal-stardist-segmentation-task = { path = ".", editable = true }
